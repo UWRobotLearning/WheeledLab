@@ -59,6 +59,12 @@ In the CLI, we use [Hydra](https://hydra.cc/) to parse and override configs. All
     ```
 
 
+- Disable videos. They are recorded by default, into `videos/` in the run folder and to `wandb`. The simulation waits while recording: a video of 500 steps with 1024 cars takes over a minute.
+
+    ```bash
+    python scripts/train_rl.py train.log.video=False
+    ```
+
 - Enable `test_mode` (disable logging, checkpointing, and `wandb`):
 
     ```bash

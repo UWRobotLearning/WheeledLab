@@ -2,7 +2,7 @@
 ###### BEGIN ISAACLAB SPINUP ######
 ###################################
 
-from wheeledlab_rl.startup import startup
+from wheeledlab_rl.startup import startup, KIT_RUN_CONFIGS
 import argparse
 parser = argparse.ArgumentParser(description="Train an RL Agent in WheeledLab.")
 parser.add_argument('-r', "--run-config-name", type=str, default="RSS_DRIFT_CONFIG", help="Run in headless mode.")
@@ -28,13 +28,19 @@ from wheeledlab_rl.utils.io import dump_pickle
 from wheeledlab_rl.utils import (
     OnPolicyRunner as ModifiedRslRunner,
     CustomRecordVideo,
+    prepare_video,
     hydra_run_config,
     ClipAction,
 )
 
 @hydra_run_config(run_config_name=args_cli.run_config_name)
 def main(run_cfg: RunConfig): # TODO: Add SB3 config support
+    if run_cfg.train.log.video:
+        # Only the visualizer of Isaac Sim shows the track of the visual task
+        source = "viz:kit" if args_cli.run_config_name in KIT_RUN_CONFIGS else "viz"
+        prepare_video(run_cfg.env, run_cfg.train.log.video_resolution, source)
     with launch_simulation(run_cfg.env, args_cli):
+        run_cfg.env.video_recorders = [] # The visualizer is ready. Videos are recorded with CustomRecordVideo below
         train(run_cfg)
 
 def train(run_cfg: RunConfig):
@@ -73,7 +79,7 @@ def train(run_cfg: RunConfig):
     #### CREATE ENVIRONMENT ####
     ############################
 
-    env = gym.make(env_setup.task_name, cfg=env_cfg, render_mode="rgb_array" if log_cfg.video else None)
+    env = gym.make(env_setup.task_name, cfg=env_cfg)
 
     ####### INSTANTIATE ENV #######
     env.action_space.low = -1.
@@ -86,7 +92,6 @@ def train(run_cfg: RunConfig):
             "video_folder": os.path.join(log_cfg.run_log_dir, "videos"),
             "step_trigger": lambda step: step % log_cfg.video_interval == 0,
             "video_length": log_cfg.video_length,
-            "disable_logger": True,
             "enable_wandb": not log_cfg.no_wandb,
             "video_resolution": log_cfg.video_resolution,
             "video_crf": log_cfg.video_crf,

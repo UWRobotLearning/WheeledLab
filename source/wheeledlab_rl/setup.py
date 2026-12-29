@@ -16,7 +16,6 @@ INSTALL_REQUIRES = [
     "psutil",
     "rich",
     "av",
-    "moviepy", # training with video on (the default) stops without it; Isaac Lab 3.x no longer installs it
     "rsl-rl-lib-extras==6.0.0.2",
     "gymnasium>=1.0.0",
 ]
