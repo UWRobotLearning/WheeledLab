@@ -55,20 +55,20 @@ In the CLI, we use [Hydra](https://hydra.cc/) to parse and override configs. All
 - Disable logging to `wandb`
 
     ```bash
-    python scripts/train_rl.py --headless train.log.no_wandb=True
+    python scripts/train_rl.py train.log.no_wandb=True
     ```
 
 
 - Enable `test_mode` (disable logging, checkpointing, and `wandb`):
 
     ```bash
-    python scripts/train_rl.py --headless train.log.test_mode=True
+    python scripts/train_rl.py train.log.test_mode=True
     ```
 
 - Change reward weight for [`side_slip`](https://github.com/UWRobotLearning/WheeledLab/blob/98086f3ebded818562f739c77fd8ce26eda697aa/source/wheeledlab_tasks/wheeledlab_tasks/drifting/mushr_drift_env_cfg.py#L246):
 
     ```bash
-    python scripts/train_rl.py --headless env.rewards.side_slip.weight=100.0 -r RSS_DRIFT_CONFIG
+    python scripts/train_rl.py env.rewards.side_slip.weight=100.0 -r RSS_DRIFT_CONFIG
     ```
 
 <details>
@@ -77,7 +77,7 @@ In the CLI, we use [Hydra](https://hydra.cc/) to parse and override configs. All
   Hydra also enables executing multiple runs across a list of parameters as in
 
 ```bash
-python scripts/train_rl.py --headless --multirun env.rewards.side_slip.weight=10.0,20.0,100.0 -r RSS_DRIFT_CONFIG
+python scripts/train_rl.py --multirun env.rewards.side_slip.weight=10.0,20.0,100.0 -r RSS_DRIFT_CONFIG
 ```
 
 However, this remains incompatible with IsaacSim as long as its `SimulationContext` only permits a single simulation to be opened per runtime execution.
@@ -93,5 +93,5 @@ For instance, the set of run configurations used for the writeup and website can
 You can create your own run by following these examples and registering it to the hydra registry and giving it as an argument using the "-r" flag as in:
 
 ```
-python scripts/train_rl.py --headless -r <YOUR_CONFIG_NAME>
+python scripts/train_rl.py -r <YOUR_CONFIG_NAME>
 ```

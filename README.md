@@ -148,19 +148,19 @@ Training runs can take a couple hours to produce a transferable policy.
 To start a drifting run:
 
 ```bash
-python source/wheeledlab_rl/scripts/train_rl.py --headless -r RSS_DRIFT_CONFIG
+python source/wheeledlab_rl/scripts/train_rl.py -r RSS_DRIFT_CONFIG
 ```
 
 To start a elevation run:
 
 ```bash
-python source/wheeledlab_rl/scripts/train_rl.py --headless -r RSS_ELEV_CONFIG
+python source/wheeledlab_rl/scripts/train_rl.py -r RSS_ELEV_CONFIG
 ```
 
 To start a visual run:
 
 ```bash
-python source/wheeledlab_rl/scripts/train_rl.py --headless -r RSS_VISUAL_CONFIG
+python source/wheeledlab_rl/scripts/train_rl.py -r RSS_VISUAL_CONFIG
 ```
 
 Though optional (and free), we strongly advise using [Weights & Biases](https://wandb.ai/site/) (`wandb`) to record and track training status. Logging to `wandb` is turned on by default. If you would like to disable it, add `train.log.no_wandb=True` to the CLI arguments.
