@@ -1,6 +1,7 @@
 import torch
 
 import isaaclab.sim as sim_utils
+from isaaclab.sim.spawners.materials import UsdPhysicsRigidBodyMaterialCfg
 import isaaclab.utils.math as math_utils
 
 from isaaclab.envs import ManagerBasedRLEnvCfg
@@ -22,8 +23,8 @@ from isaaclab.managers import (
 )
 
 from isaaclab.utils.noise import (
-    AdditiveUniformNoiseCfg as Unoise,
-    AdditiveGaussianNoiseCfg as Gnoise,
+    UniformNoiseCfg as Unoise,
+    GaussianNoiseCfg as Gnoise,
 )
 
 from isaaclab.envs import ManagerBasedEnv
@@ -35,7 +36,7 @@ from wheeledlab_assets import WHEELEDLAB_ASSETS_DATA_DIR
 from wheeledlab.envs.mdp.observations import root_euler_xyz
 from wheeledlab_assets.mushr import MUSHR_SUS_CFG
 from wheeledlab.envs.mdp import increase_reward_weight_over_time
-from wheeledlab_tasks.common import Mushr4WDActionCfg
+from wheeledlab_tasks.common import WHEELEDLAB_PHYSX_CFG, CombineModeCfg, SettleJointsOnStartup, Mushr4WDActionCfg
 
 # ##########################
 # ###### OBSERVATIONS ######
@@ -99,12 +100,10 @@ class ElevationTerrainImporterCfg(TerrainImporterCfg):
     terrain_type = "usd"
     usd_path=f"{WHEELEDLAB_ASSETS_DATA_DIR}/Terrains/huge_compact.usd"
     collision_group = -1
-    physics_material=sim_utils.RigidBodyMaterialCfg(
-        friction_combine_mode="multiply",
-        restitution_combine_mode="multiply",
-        static_friction=1.0,
-        dynamic_friction=1.0,
-    )
+    physics_material=[
+        UsdPhysicsRigidBodyMaterialCfg(static_friction=1.0, dynamic_friction=1.0, restitution=0.0),
+        CombineModeCfg(friction_combine_mode="multiply", restitution_combine_mode="multiply"),
+    ]
     debug_vis=False
 
 
@@ -121,7 +120,7 @@ class ElevationSceneCfg(InteractiveSceneCfg):
         prim_path="/World/base",
         spawn = sim_utils.GroundPlaneCfg(size=(1600.0, 1200.0),
                                          color=(3,3,3),
-                                         physics_material=sim_utils.RigidBodyMaterialCfg(
+                                         physics_material=UsdPhysicsRigidBodyMaterialCfg(
                                             static_friction=1.0,
                                             dynamic_friction=0.5,
                                             restitution=0.0)),
@@ -135,7 +134,7 @@ class ElevationSceneCfg(InteractiveSceneCfg):
             pos=(0.0, 0.0, 20.0),
             # rot=(0.0, 1.0, 0.0, 0.0),
         ),
-        attach_yaw_only=True,
+        ray_alignment="yaw",
         pattern_cfg=patterns.GridPatternCfg(size=[2.5, 2.5], resolution=0.1),
         debug_vis=False,
         mesh_prim_paths=["/World/elevation/terrain"],
@@ -179,7 +178,7 @@ def change_in_elevation(env):
 
 def steep_penalty(env, thresh_pitch):
     orient = mdp.root_quat_w(env)
-    euler_xyz = mdp.euler_xyz_from_quat(orient)
+    euler_xyz = math_utils.euler_xyz_from_quat(orient, wrap_to_2pi=True)  # the range Isaac Lab 2.x used
     euler_xyz = torch.stack(euler_xyz, dim=-1)
     pitch = euler_xyz[:, 1]
     steep_ramp = torch.clamp(pitch - thresh_pitch, min=0)
@@ -299,7 +298,7 @@ class ElevationRewardsCfg:
     )
     
     termination_penalty = RewTerm(
-        func = mdp.rewards.is_terminated_term,
+        func = mdp.is_terminated_term,
         params={"term_keys": "stuck"},
         weight = -200.0
     )
@@ -384,6 +383,7 @@ class ElevationSceneEventsCfg:
     """Configuration for the events."""
 
     # on startup
+    settle_joints = SettleJointsOnStartup
     change_wheel_friction = EventTerm(
         func=mdp.randomize_rigid_body_material,
         mode="startup",
@@ -458,6 +458,7 @@ class MushrElevationRLEnvCfg(ManagerBasedRLEnvCfg):
         self.viewer.eye = [20., -20.0, 20.0]
         self.viewer.lookat = [0.0, 0.0, 0.]
 
+        self.sim.physics = WHEELEDLAB_PHYSX_CFG
         self.sim.dt = 0.01  # 100 Hz
         self.decimation = 10  # 10 Hz
         self.actions.throttle_steer.scale = (3.0, 0.488)

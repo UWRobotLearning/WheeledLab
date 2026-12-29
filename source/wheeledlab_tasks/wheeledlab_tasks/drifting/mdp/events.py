@@ -115,6 +115,10 @@ class reset_root_state_along_track(ManagerTermBase):
         # access the used quantities (to enable type-hinting)
         asset: RigidObject | Articulation = env.scene[asset_cfg.name]
 
+        # Isaac Lab 3.x passes a slice when all environments reset at once
+        if isinstance(env_ids, slice):
+            env_ids = torch.arange(env.num_envs, device=env.device)[env_ids]
+
         # Sample around the reference poses
         idx = torch.randint(self.num_points, (len(env_ids),), device=env.device)
         ref_points = self.reference_poses[idx]
@@ -129,5 +133,7 @@ class reset_root_state_along_track(ManagerTermBase):
         yaw += yaw_noise
         oris = math_utils.quat_from_euler_xyz(roll=roll, pitch=pitch, yaw=yaw)
 
-        asset.write_root_pose_to_sim(torch.cat([posns, oris], dim=-1), env_ids=env_ids)
-        asset.write_root_velocity_to_sim(torch.zeros((len(env_ids), 6), device=env.device), env_ids=env_ids)
+        asset.write_root_pose_to_sim_index(root_pose=torch.cat([posns, oris], dim=-1), env_ids=env_ids)
+        asset.write_root_velocity_to_sim_index(
+            root_velocity=torch.zeros((len(env_ids), 6), device=env.device), env_ids=env_ids
+        )

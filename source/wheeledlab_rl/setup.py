@@ -16,8 +16,8 @@ INSTALL_REQUIRES = [
     "psutil",
     "rich",
     "av",
-    "rsl-rl-lib>=2.3.0",
-    "gymnasium==1.0.0",
+    "rsl-rl-lib-extras==6.0.0.2",
+    "gymnasium>=1.0.0",
 ]
 
 # Installation operation

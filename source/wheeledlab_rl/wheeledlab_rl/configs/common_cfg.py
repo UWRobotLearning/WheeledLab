@@ -27,7 +27,7 @@ class LogConfig:
     model_save_dirname: str = "models"                  # Path to save the model under log_dir
     video_resolution: tuple[int, int] = (1280, 720)     # Resolution of the recorded video, Width x Height
     video_crf: int = 30                                 # Constant Rate Factor for video compression
-    run_name: str = f"run-{random.randint(0, 1e7)}"     # Name of the run
+    run_name: str = f"run-{random.randint(0, 10_000_000)}"     # Name of the run
 
     @property
     def run_log_dir(self):

@@ -6,7 +6,7 @@ from wheeledlab_rl.startup import startup
 import argparse
 parser = argparse.ArgumentParser(description="Train an RL Agent in WheeledLab.")
 parser.add_argument('-r', "--run-config-name", type=str, default="RSS_DRIFT_CONFIG", help="Run in headless mode.")
-simulation_app, args_cli = startup(parser=parser)
+args_cli = startup(parser=parser)
 
 #######################
 ###### END SETUP ######
@@ -16,13 +16,15 @@ import gymnasium as gym
 import os
 
 from isaaclab.utils.dict import print_dict
-from isaaclab.utils.io import dump_yaml, dump_pickle
+from isaaclab.app import launch_simulation
+from isaaclab.utils.io import dump_yaml
 from isaaclab_tasks.utils import get_checkpoint_path
 from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
 
 from wheeledlab_rl.configs import RunConfig
 from wheeledlab_rl import WHEELEDLAB_RL_LOGS_DIR
 
+from wheeledlab_rl.utils.io import dump_pickle
 from wheeledlab_rl.utils import (
     OnPolicyRunner as ModifiedRslRunner,
     CustomRecordVideo,
@@ -32,6 +34,10 @@ from wheeledlab_rl.utils import (
 
 @hydra_run_config(run_config_name=args_cli.run_config_name)
 def main(run_cfg: RunConfig): # TODO: Add SB3 config support
+    with launch_simulation(run_cfg.env, args_cli):
+        train(run_cfg)
+
+def train(run_cfg: RunConfig):
 
     #################
     #### LOGGING ####
@@ -121,4 +127,3 @@ def main(run_cfg: RunConfig): # TODO: Add SB3 config support
 
 if __name__ == "__main__":
     main()
-    simulation_app.close()
