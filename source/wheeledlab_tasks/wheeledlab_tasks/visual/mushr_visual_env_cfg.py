@@ -29,7 +29,7 @@ from isaaclab.envs import ManagerBasedRLEnvCfg
 
 from wheeledlab_assets import WHEELEDLAB_ASSETS_DATA_DIR
 from wheeledlab_assets.mushr import MUSHR_SUS_CFG
-from wheeledlab_tasks.common import WHEELEDLAB_PHYSX_CFG, CombineModeCfg, SettleJointsOnStartup, Mushr4WDActionCfg
+from wheeledlab_tasks.common import WHEELEDLAB_KIT_PHYSX_CFG, CombineModeCfg, SettleJointsOnStartup, Mushr4WDActionCfg
 
 from .utils import create_geometry, generate_random_poses, TraversabilityHashmapUtil
 from . import mdp_sensors
@@ -435,7 +435,9 @@ class MushrVisualRLEnvCfg(ManagerBasedRLEnvCfg):
         # viewer settings
         self.viewer.eye = [40., 0.0, 45.0] 
         self.viewer.lookat = [0.0, 0.0, -3.]
-        self.sim.physics = WHEELEDLAB_PHYSX_CFG
+        # The camera uses Isaac Sim's RTX renderer, which Isaac Lab 3.1 does not combine with OvPhysX. Isaac Lab 3.2 removes
+        # Isaac Sim (Kit), so this task then needs another renderer.
+        self.sim.physics = WHEELEDLAB_KIT_PHYSX_CFG
         self.sim.dt = 0.02
         self.decimation = 10
 

@@ -5,6 +5,7 @@ from isaaclab.assets import Articulation
 from isaaclab.managers import EventTermCfg, SceneEntityCfg
 from isaaclab.sim.schemas import apply_namespaced
 from isaaclab.utils import configclass
+from isaaclab_isaacsim.physics import PhysxCfg
 from isaaclab_isaacsim.sim.spawners.materials import PhysxMaterialCfg
 from isaaclab_ov.physics import OvPhysxCfg
 
@@ -12,6 +13,16 @@ from isaaclab_ov.physics import OvPhysxCfg
 # setting left unset from the USD stage. OvPhysX has no switch for `enable_stabilization`, which 2.0.2 turned on.
 WHEELEDLAB_PHYSX_CFG = OvPhysxCfg(
     enable_external_forces_every_iteration=False,  # 3.x default: True
+    solver_type=1,  # TGS
+    bounce_threshold_velocity=0.5,
+    friction_offset_threshold=0.04,
+    friction_correlation_distance=0.025,
+)
+
+# The same settings for tasks that run on Isaac Sim (Kit), which has its own PhysX and does have the stabilization switch.
+WHEELEDLAB_KIT_PHYSX_CFG = PhysxCfg(
+    enable_external_forces_every_iteration=False,  # 3.x default: True
+    enable_stabilization=True,  # 3.x default: False
     solver_type=1,  # TGS
     bounce_threshold_velocity=0.5,
     friction_offset_threshold=0.04,
