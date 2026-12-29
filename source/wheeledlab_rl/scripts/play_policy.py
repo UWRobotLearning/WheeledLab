@@ -6,6 +6,7 @@ Usage:
 python play_policy.py -p <path-to-run> -sd --video
 
 This command will save data and record a video of the playback using an existing run folder.
+The run must have been trained with the same Isaac Lab version.
 
 """
 
@@ -13,8 +14,10 @@ This command will save data and record a video of the playback using an existing
 ###### BEGIN ISAACLAB SPINUP ######
 ###################################
 
-from wheeledlab_rl.startup import startup
+from wheeledlab_rl.startup import startup, needs_kit
 import argparse
+import os
+import yaml
 parser = argparse.ArgumentParser(description="Play a policy in WheeledLab.")
 # These arguments assume that a run folder can be found
 parser.add_argument('-p', "--run-path", type=str, default=None, help="Path to run folder")
@@ -26,49 +29,53 @@ parser.add_argument("--policy-path", type=str, default=None, help="Path to polic
 parser.add_argument("--steps", type=int, default=200, help="Length of recorded video in steps")
 # Logging
 parser.add_argument('-sd', "--save-data", action="store_true", help="Save episode data")
-parser.add_argument("--video", action="store_true", help="Record video of the playback")
+# Not stored as "video": Isaac Lab reads that name as an option of its own recorder
+parser.add_argument("--video", dest="record_video", action="store_true", help="Record video of the playback")
 parser.add_argument("--log-dir", type=str, default="playback/",
                     help="Directory to save logs. If run path is provided, this is ignored.")
 parser.add_argument("--play-name", type=str, default="play-name", help="Name of the playback")
 
-simulation_app, args_cli = startup(parser=parser)
-### Extract task_name and agent_cfg from run_config.pkl ###
+def resolve_task(args_cli):
+    """Validate arguments and read the task from the run folder. The task decides which simulator starts."""
+    if args_cli.run_path is None:
+        if args_cli.task is None or args_cli.policy_path is None:
+            raise ValueError("Either path to run directory or task/policy must be provided.")
+    elif args_cli.task is None:
+        with open(os.path.join(args_cli.run_path, "run_config.yaml")) as f:
+            args_cli.task = yaml.load(f, Loader=yaml.BaseLoader)["env_setup"]["task_name"]
 
-# Validate arguments
-if args_cli.run_path is None:
-    if args_cli.task is None and args_cli.policy_path is None:
-        raise ValueError("Either path to run directory or task/policy must be provided.")
+args_cli = startup(parser=parser, prelaunch_callback=resolve_task)
+### Extract agent_cfg from run_config.pkl ###
 
-import os
 import gymnasium as gym
-import time
 import torch
 from tqdm import tqdm
 from rsl_rl.runners import OnPolicyRunner
 
-from isaaclab.utils.io import load_pickle
+from isaaclab.app import launch_simulation
 from isaaclab_tasks.utils import get_checkpoint_path
-from isaaclab_tasks.utils.hydra import hydra_task_config
+from isaaclab_tasks.utils.hydra import resolve_task_config
 from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab_rl.rsl_rl import RslRlVecEnvWrapper
 
 from wheeledlab_rl.configs import RunConfig
-from wheeledlab_rl.utils import ClipAction
+from wheeledlab_rl.utils import ClipAction, CustomRecordVideo, prepare_video
+from wheeledlab_rl.utils.io import load_pickle
 
 
 # Resolve paths
 FROM_RUN = args_cli.run_path is not None
+task = args_cli.task
 if FROM_RUN: # Load paths for run folder
 
     # Load run config
     path_to_run_cfg_pkl = os.path.join(args_cli.run_path, "run_config.pkl")
     run_cfg: RunConfig = load_pickle(path_to_run_cfg_pkl) # load_yaml does not work on slices
     run_agent_cfg = run_cfg.agent
-    task = run_cfg.env_setup.task_name if args_cli.task is None else args_cli.task
     agent_entry_point = None
 
     # Get policy path
-    chkpt = args_cli.checkpoint if args_cli.checkpoint is not None else ".*"
+    chkpt = f"model_{args_cli.checkpoint}.pt" if args_cli.checkpoint is not None else ".*"
     fp = os.path.abspath(args_cli.run_path)
     run_dirname = os.path.dirname(fp)
     run_folder = os.path.basename(fp)
@@ -80,17 +87,23 @@ if FROM_RUN: # Load paths for run folder
 
 else:
 
-    task = args_cli.task
     agent_entry_point = "rsl_rl_cfg_entry_point" # rsl is the only supported library for now
     playback_dir = args_cli.log_dir
     policy_resume_path = args_cli.policy_path
 
 
-@hydra_task_config(task, agent_entry_point)
-def main(env_cfg: ManagerBasedRLEnvCfg, agent_cfg): # TODO: Add SB3 config support
-
-    if agent_cfg is None:
+def main():
+    env_cfg, agent_cfg = resolve_task_config(task, agent_entry_point)
+    if FROM_RUN:
         agent_cfg = run_agent_cfg
+
+    if args_cli.record_video:
+        prepare_video(env_cfg, source="viz:kit" if needs_kit(args_cli) else "viz")
+    with launch_simulation(env_cfg, args_cli):
+        env_cfg.video_recorders = [] # The visualizer is ready. Videos are recorded with CustomRecordVideo below
+        play(env_cfg, agent_cfg)
+
+def play(env_cfg: ManagerBasedRLEnvCfg, agent_cfg): # TODO: Add SB3 config support
 
     if not os.path.exists(playback_dir):
         os.makedirs(playback_dir)
@@ -100,18 +113,22 @@ def main(env_cfg: ManagerBasedRLEnvCfg, agent_cfg): # TODO: Add SB3 config suppo
     #### POLICY LOADING CODE ####
     ####################################
 
-    env = gym.make(task, cfg=env_cfg, render_mode="rgb_array" if args_cli.video else None)
+    env = gym.make(task, cfg=env_cfg)
 
-    if args_cli.video:
+    env.action_space.low = -1.
+    env.action_space.high = 1.
+    env = ClipAction(env)
+
+    if args_cli.record_video:
         video_kwargs = {
             "video_folder": playback_dir,
             "step_trigger": lambda step: step % args_cli.steps == 0,
             "video_length": args_cli.steps, # updated to use args_cli
-            "disable_logger": True,
             "name_prefix": args_cli.play_name,
+            "enable_wandb": False,
         }
         print(f"[INFO] Recording video of playback to: {playback_dir}")
-        env = gym.wrappers.RecordVideo(env, **video_kwargs)
+        env = CustomRecordVideo(env, **video_kwargs)
 
     env = RslRlVecEnvWrapper(env)
 
@@ -119,11 +136,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg, agent_cfg): # TODO: Add SB3 config suppo
     ########### BEGIN PLAYBACK SETUP ###########
     ############################################
 
-    env.action_space.low = -1.
-    env.action_space.high = 1.
-    env = ClipAction(env)
-
-    ppo_runner = OnPolicyRunner(env, agent_cfg.to_dict())
+    ppo_runner = OnPolicyRunner(env, agent_cfg.to_dict(), device=env.unwrapped.device)
     ppo_runner.load(policy_resume_path)
 
     # obtain the trained policy for inference
@@ -138,7 +151,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg, agent_cfg): # TODO: Add SB3 config suppo
     ### PLAY POLICY ###
 
     # reset environment
-    obs, _ = env.get_observations()
+    obs = env.get_observations()
     # simulate environment
     for _ in tqdm(range(args_cli.steps), desc="Playing policy"):
         # run everything in inference mode
@@ -148,7 +161,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg, agent_cfg): # TODO: Add SB3 config suppo
             # env stepping
             obs, _, _, _ = env.step(actions)
         # save data
-        data['observations'].append(obs)
+        data['observations'].append(obs["policy"])
         data['actions'].append(actions)
 
     ###

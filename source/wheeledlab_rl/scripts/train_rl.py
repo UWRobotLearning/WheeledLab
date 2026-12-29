@@ -2,7 +2,7 @@
 ###### BEGIN ISAACLAB SPINUP ######
 ###################################
 
-from wheeledlab_rl.startup import startup, KIT_RUN_CONFIGS
+from wheeledlab_rl.startup import startup, needs_kit
 import argparse
 parser = argparse.ArgumentParser(description="Train an RL Agent in WheeledLab.")
 parser.add_argument('-r', "--run-config-name", type=str, default="RSS_DRIFT_CONFIG", help="Run in headless mode.")
@@ -37,7 +37,7 @@ from wheeledlab_rl.utils import (
 def main(run_cfg: RunConfig): # TODO: Add SB3 config support
     if run_cfg.train.log.video:
         # Only the visualizer of Isaac Sim shows the track of the visual task
-        source = "viz:kit" if args_cli.run_config_name in KIT_RUN_CONFIGS else "viz"
+        source = "viz:kit" if needs_kit(args_cli) else "viz"
         prepare_video(run_cfg.env, run_cfg.train.log.video_resolution, source)
     with launch_simulation(run_cfg.env, args_cli):
         run_cfg.env.video_recorders = [] # The visualizer is ready. Videos are recorded with CustomRecordVideo below
