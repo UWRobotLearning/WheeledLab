@@ -1,5 +1,4 @@
 import torch
-import cv2
 import numpy as np
 
 import isaaclab.envs.mdp as mdp
