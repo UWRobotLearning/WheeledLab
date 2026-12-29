@@ -4,10 +4,10 @@
 
 # WheeledLab
 
-[![IsaacLab](https://img.shields.io/badge/IsaacLab-2.0.2-silver.svg)](https://isaac-sim.github.io/IsaacLab/v2.0.0/)
-[![IsaacSim](https://img.shields.io/badge/IsaacSim-4.5.0-silver.svg)](https://docs.isaacsim.omniverse.nvidia.com/latest/index.html)
-[![Python](https://img.shields.io/badge/python-3.10-blue.svg)](https://docs.python.org/3/whatsnew/3.10.html)
-[![Linux platform](https://img.shields.io/badge/platform-linux--64-orange.svg)](https://releases.ubuntu.com/20.04/)
+[![IsaacLab](https://img.shields.io/badge/IsaacLab-3.1.0-silver.svg)](https://isaac-sim.github.io/IsaacLab/v3.1.0/)
+[![IsaacSim](https://img.shields.io/badge/IsaacSim-6.3.0-silver.svg)](https://docs.isaacsim.omniverse.nvidia.com/latest/index.html)
+[![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://docs.python.org/3/whatsnew/3.12.html)
+[![Linux platform](https://img.shields.io/badge/platform-linux--64-orange.svg)](https://releases.ubuntu.com/24.04/)
 
 Environments, assets, workflow for open-source mobile robotics, integrated with IsaacLab.
 
@@ -15,128 +15,65 @@ Environments, assets, workflow for open-source mobile robotics, integrated with 
 
 ## Installing IsaacLab (~20 min)
 
-If you already have Isaac Lab installed, feel free to move directly to installing Wheeled Lab. Though, we recommend at least creating a new Conda environment for Isaac Lab + Wheeled Lab development.
+WheeledLab needs Isaac Lab 3.1.0, which needs Python 3.12 and a recent NVIDIA driver (595.58.03 or newer on Linux x86_64). Isaac Lab supports Ubuntu 24.04. For older systems, use the last WheeledLab version for Isaac Lab 2.0.2 (`git checkout a5017ce`) and its README.
 
-<details>
-  <summary><b>Ubuntu 22.04</b></summary>
-  
-  ### Setup Conda Environment
+If you already have Isaac Lab 3.1.0 with the `ovphysx` extra installed, feel free to move directly to installing Wheeled Lab. Though, we recommend at least creating a new environment for Isaac Lab + Wheeled Lab development.
 
-  While this isn't technically necessary, we highly recommend using conda to keep dependencies and packages organized. 
+Install [uv](https://docs.astral.sh/uv/) and download Isaac Lab:
 
-  Conda can be installed [here](https://docs.conda.io/projects/conda/en/stable/user-guide/install/index.html).
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
 
-  ```bash
-  # Create a conda environment named WL
-  conda create -n WL python=3.10
-  conda activate WL
-  ```
+git clone --branch v3.1.0 https://github.com/isaac-sim/IsaacLab.git
+cd IsaacLab
+```
 
-  ### Install Isaac Sim
+Then choose **one** of the two options. Both install the same package versions, which Isaac Lab keeps in its lock file.
 
-  We'll be installing Isaac Sim v4.5.0 here because WheeledLab was developed with 4.5.0 (WheeledLab should still work with v5.1.0).
-
-  ```bash
-  pip install --upgrade pip
-  pip install 'isaacsim[all,extscache]==4.5.0' --extra-index-url https://pypi.nvidia.com
-  ```
-
-  ### Install Isaac Lab
-
-  ```bash
-  # Install Isaac Lab v2.0.2 (make sure you have build dependencies first, e.g. `sudo apt install cmake build-essential` on ubuntu)
-  git clone --branch v2.0.2 https://github.com/isaac-sim/IsaacLab.git
-  ./isaaclab.sh -i
-  ```
-
-  Source: https://isaac-sim.github.io/IsaacLab/main/source/setup/installation/pip_installation.html
-</details>
-
-<details>
-  <summary><b>Ubuntu 20.04</b></summary>
-
-  **Please see the 20.04 video guide here: https://youtu.be/8x-07OxX8aE**
-  
-  ### Setup Conda Environment
-
-  Again, while this isn't technically necessary, we highly recommend using conda to keep dependencies and packages organized. 
+<details open>
+  <summary><b>Option 1: Conda</b></summary>
 
   Conda can be installed [here](https://docs.conda.io/projects/conda/en/stable/user-guide/install/index.html).
 
   ```bash
   # Create a conda environment named WL
-  conda create -n WL python=3.10
+  conda create -n WL python=3.12
   conda activate WL
+
+  # Install Isaac Lab into it. Run this in the IsaacLab folder
+  UV_PROJECT_ENVIRONMENT=$CONDA_PREFIX uv sync --frozen --inexact --no-managed-python --extra ovphysx
   ```
-
-  ### Install Isaac Sim
-
-  1. Download Isaac Sim from the [Isaac Sim website](https://docs.isaacsim.omniverse.nvidia.com/4.5.0/installation/download.html). You can also do this in terminal by running: 
-
-  ```bash
-  wget https://download.isaacsim.omniverse.nvidia.com/isaac-sim-standalone-4.5.0-linux-x86_64.zip
-  ```
-  2. Unzip the binaries. In this example, we'll be unzipping the contents to the folder `isaacsim`.
-
-  ```bash
-  # Generally speaking, you want to run "unzip ZIPPED_FOLDER.zip -d DESTINATION_FOLDER"
-  unzip isaac-sim-standalone-4.5.0-linux-x86_64.zip -d isaacsim
-  ```
-  3. Let's make sure Isaac Sim was installed correctly. Go into the `isaacsim` and run `./isaac-sim.sh`. 
-
-  ```bash
-  cd isaacsim
-  ./isaac-sim.sh
-
-  # If you see something like "Isaac Sim Full App is loaded", you should be good to go. 
-  ```
-
-  4. Run `source setup_conda_env.sh` in the isaacsim directory. Example:
-
-  ```bash
-  cd isaacsim
-  source setup_conda_env.sh
-  ```
-
-  <mark>Note! You **MUST** run `source setup_conda_env.sh` every time you start a new session.</mark>
-
-  ### Install Isaac Lab
-
-  ```bash
-  # Clone Isaac Lab v2.0.2
-  git clone --branch v2.0.2 https://github.com/isaac-sim/IsaacLab.git
-  ```
-
-  Next, create a symbolic link between the installed Isaac Sim and the Isaac Lab directory. Do so by running the following in the Isaac Lab folder. 
-
-  ```bash
-  cd Isaaclab
-  ln -s ~/PATH/TO/ISAAC/SIM/DIRECTORY _isaac_sim
-  ```
-
-  Finally, install Isaac Lab extensions by running the following:
-
-  ```bash
-  ./isaaclab.sh -i
-  ```
-
-  <mark>Warning! The IsaacLab install command (`./isaaclab.sh -i`) automatically installs the newest version of NumPy. **The newest version of NumPy is NOT compatible, so you MUST install NumPy v1.x**. You can do so by running `pip install --force-reinstall "numpy<2"`.</mark>
-
-  Source: https://isaac-sim.github.io/IsaacLab/main/source/setup/installation/binaries_installation.html
 </details>
+
+<details>
+  <summary><b>Option 2: uv</b></summary>
+
+  ```bash
+  # Creates the environment in IsaacLab/.venv. Run this in the IsaacLab folder
+  uv sync --frozen --inexact --extra ovphysx
+  source .venv/bin/activate
+  ```
+
+</details>
+
+> [!NOTE]
+> Keep `--inexact` if you run `uv sync` again later. Without it, `uv` removes every package that is not part of Isaac Lab, including WheeledLab.
+
+### Isaac Sim (only for the visual task)
+
+The drift and elevation tasks run without Isaac Sim. The visual task needs it for its cameras. To install it, run the `uv sync` command above again with `--extra isaacsim` added. Isaac Sim asks you to accept NVIDIA's licence when it starts for the first time.
+
+Source: https://isaac-sim.github.io/IsaacLab/v3.1.0/source/isaaclab/installation.html
 
 ## Installing WheeledLab (~5 min)
 
 ```bash
-# Activate the conda environment that was created via the IsaacLab setup.
-conda activate <your IsaacLab env here> # 'WL' if you followed instructions above
+# Activate the environment that was created via the IsaacLab setup.
+conda activate WL # or, with uv: source <IsaacLab>/.venv/bin/activate
 
 git clone git@github.com:UWRobotLearning/WheeledLab.git
 cd WheeledLab/source
-pip install -e wheeledlab
-pip install -e wheeledlab_tasks
-pip install -e wheeledlab_assets
-pip install -e wheeledlab_rl
+uv pip install -e wheeledlab -e wheeledlab_tasks -e wheeledlab_assets -e wheeledlab_rl
 ```
 
 After this, we recommend [Setting Up VSCode](https://github.com/UWRobotLearning/WheeledLab?tab=readme-ov-file#training-quick-start).
@@ -148,19 +85,19 @@ Training runs can take a couple hours to produce a transferable policy.
 To start a drifting run:
 
 ```bash
-python source/wheeledlab_rl/scripts/train_rl.py --headless -r RSS_DRIFT_CONFIG
+python source/wheeledlab_rl/scripts/train_rl.py -r RSS_DRIFT_CONFIG
 ```
 
 To start a elevation run:
 
 ```bash
-python source/wheeledlab_rl/scripts/train_rl.py --headless -r RSS_ELEV_CONFIG
+python source/wheeledlab_rl/scripts/train_rl.py -r RSS_ELEV_CONFIG
 ```
 
 To start a visual run:
 
 ```bash
-python source/wheeledlab_rl/scripts/train_rl.py --headless -r RSS_VISUAL_CONFIG
+python source/wheeledlab_rl/scripts/train_rl.py -r RSS_VISUAL_CONFIG
 ```
 
 Though optional (and free), we strongly advise using [Weights & Biases](https://wandb.ai/site/) (`wandb`) to record and track training status. Logging to `wandb` is turned on by default. If you would like to disable it, add `train.log.no_wandb=True` to the CLI arguments.
@@ -168,7 +105,7 @@ Though optional (and free), we strongly advise using [Weights & Biases](https://
 See more details about training in the `wheeledlab_rl` [README.md](source/wheeledlab_rl/docs/README.md)
 
 > [!TIP]
-> If you encounter an error such as `ModuleNotFoundError: No module named 'isaacsim'`, navigate to the Isaac Sim directory and run `source setup_conda_env.sh`. This script must be executed before starting any training run in Wheeled Lab to ensure the environment is set up correctly.
+> If the visual task stops with `ModuleNotFoundError: No module named 'isaacsim'`, Isaac Sim is not installed. See [Isaac Sim](#isaac-sim-only-for-the-visual-task).
 
 ## Deployment
 
@@ -186,6 +123,9 @@ If you have an integration or request for a platform not seen above, please cont
 
 It is a million times harder to develop in IsaacLab without Intellisense. Setting up the vscode workspace is
 STRONGLY advised.
+
+> [!NOTE]
+> Isaac Lab 3.1 no longer has `isaaclab.sh`, so steps 0 to 4 only work with older versions. With Isaac Lab 3.1, select the Python of your environment in VSCode (`Python: Select Interpreter`) and add the paths under [If it still doesn't work](#if-it-still-doesnt-work).
 
 0. Find where your `IsaacLab` directory currently is. We'll refer to it as `<IsaacLab>` in this section. Move the VSCode tools to this workspace.
 

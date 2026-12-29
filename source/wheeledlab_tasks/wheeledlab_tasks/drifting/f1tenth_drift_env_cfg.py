@@ -18,7 +18,7 @@ from isaaclab.managers import (
 from wheeledlab.envs.mdp import increase_reward_weight_over_time
 from wheeledlab_assets import F1TENTH_CFG
 import wheeledlab_tasks.drifting.mushr_drift_env_cfg as mushr_drift_cfg
-from wheeledlab_tasks.common import BlindObsCfg, F1Tenth4WDActionCfg
+from wheeledlab_tasks.common import WHEELEDLAB_PHYSX_CFG, BlindObsCfg, F1Tenth4WDActionCfg
 from .disable_lidar import disable_all_lidars
 
 from .mdp import reset_root_state_along_track
@@ -149,6 +149,7 @@ class F1TenthDriftRLEnvCfg(mushr_drift_cfg.MushrDriftRLEnvCfg):
         self.viewer.eye = [4.0, -4.0, 4.0]
         self.viewer.lookat = [0.0, 0.0, 0.0]
         # Simulation time-step and frequency settings
+        self.sim.physics = WHEELEDLAB_PHYSX_CFG
         self.sim.dt = 0.005             # 200 Hz physics simulation
         self.decimation = 4             # 50 Hz control (action) frequency
         self.sim.render_interval = 20   # render every 20 steps (~10 Hz)

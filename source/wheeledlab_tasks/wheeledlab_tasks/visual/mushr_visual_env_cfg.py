@@ -8,6 +8,7 @@ from scipy.spatial.transform import Rotation as R
 
 import isaaclab.envs.mdp as mdp
 import isaaclab.sim as sim_utils
+from isaaclab.sim.spawners.materials import UsdPhysicsRigidBodyMaterialCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils import configclass
@@ -20,7 +21,7 @@ from isaaclab.managers import (
     ObservationTermCfg as ObsTerm,
     SceneEntityCfg,
 )
-from isaaclab.sensors import TiledCameraCfg
+from isaaclab.sensors import CameraCfg
 from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 from isaaclab.utils.math import euler_xyz_from_quat
 from isaaclab.envs import ManagerBasedEnv
@@ -28,7 +29,7 @@ from isaaclab.envs import ManagerBasedRLEnvCfg
 
 from wheeledlab_assets import WHEELEDLAB_ASSETS_DATA_DIR
 from wheeledlab_assets.mushr import MUSHR_SUS_CFG
-from wheeledlab_tasks.common import Mushr4WDActionCfg
+from wheeledlab_tasks.common import WHEELEDLAB_KIT_PHYSX_CFG, CombineModeCfg, SettleJointsOnStartup, Mushr4WDActionCfg
 
 from .utils import create_geometry, generate_random_poses, TraversabilityHashmapUtil
 from . import mdp_sensors
@@ -127,12 +128,10 @@ class VisualTerrainImporterCfg(TerrainImporterCfg):
     terrain_type="usd"
     usd_path = file_name
     collision_group = -1
-    physics_material=sim_utils.RigidBodyMaterialCfg(
-        friction_combine_mode="multiply",
-        restitution_combine_mode="multiply",
-        static_friction=2.0,
-        dynamic_friction=2.0,
-    )
+    physics_material=[
+        UsdPhysicsRigidBodyMaterialCfg(static_friction=2.0, dynamic_friction=2.0, restitution=0.0),
+        CombineModeCfg(friction_combine_mode="multiply", restitution_combine_mode="multiply"),
+    ]
     debug_vis=False
 
     def generate_poses_from_init_points(self, env : ManagerBasedEnv, env_ids : torch.Tensor):
@@ -207,6 +206,11 @@ class VisualTerrainImporterCfg(TerrainImporterCfg):
         y_idx = torch.clamp(y_idx, 0, self.num_cols-1)
         return x_idx, y_idx
 
+# SciPy returns (x, y, z, w). Isaac Lab 2.x read these four numbers as (w, x, y, z), which made the camera look forward.
+# Isaac Lab 3.x reads (x, y, z, w), so the numbers are reordered to keep the camera's direction.
+_q = R.from_euler('xyz', [-90.0, 0.0, -90.0], degrees=True).as_quat().tolist()
+CAMERA_ROT = (_q[1], _q[2], _q[3], _q[0])
+
 @configclass
 class MushrVisualSceneCfg(InteractiveSceneCfg):
     """Configuration for a Mushr car Scene with racetrack terrain and Sensors."""
@@ -215,19 +219,17 @@ class MushrVisualSceneCfg(InteractiveSceneCfg):
         prim_path="/World/base",
         spawn = sim_utils.GroundPlaneCfg(size=(terrain.width, terrain.height),
                                          color=(0,0,0),
-                                         physics_material=sim_utils.RigidBodyMaterialCfg(
-                                            friction_combine_mode="multiply",
-                                            restitution_combine_mode="multiply",
-                                            static_friction=2.0,
-                                            dynamic_friction=2.0,
-                                         ),
+                                         physics_material=[
+                                            UsdPhysicsRigidBodyMaterialCfg(static_friction=2.0, dynamic_friction=2.0, restitution=0.0),
+                                            CombineModeCfg(friction_combine_mode="multiply", restitution_combine_mode="multiply"),
+                                         ],
         )
     )
     robot: ArticulationCfg = MUSHR_SUS_CFG.replace(prim_path="{ENV_REGEX_NS}/Robot")
     ground.init_state.pos = (0.0, 0.0, -1e-4)
 
-    # Default Mushr Camera Parameters with TiledCameraCfg
-    camera = TiledCameraCfg(
+    # Default Mushr Camera Parameters with CameraCfg
+    camera = CameraCfg(
         prim_path="{ENV_REGEX_NS}/Robot/mushr_nano/camera_link/camera",
         update_period=0.1,
         height=60,
@@ -239,8 +241,8 @@ class MushrVisualSceneCfg(InteractiveSceneCfg):
             vertical_aperture=2.453000068664551,
             clipping_range=(0.01, 1e2),
             ),
-        offset=TiledCameraCfg.OffsetCfg(pos=(0.08, 0.0, 0.0),
-                                   rot=tuple(R.from_euler('xyz', [-90.0, 0.0, -90.0], degrees=True).as_quat().tolist()),
+        offset=CameraCfg.OffsetCfg(pos=(0.08, 0.0, 0.0),
+                                   rot=CAMERA_ROT,
                                    convention="ros"),
         debug_vis=False,
     )
@@ -257,6 +259,7 @@ class MushrVisualSceneCfg(InteractiveSceneCfg):
 @configclass
 class VisualEventsCfg:
     # on startup
+    settle_joints = SettleJointsOnStartup
 
     reset_root_state = EventTerm(
         func=reset_root_state,
@@ -327,7 +330,7 @@ def is_traversable_wheels(env):
     body_asset_cfg = SceneEntityCfg("robot", body_names=".*wheel_link")
     body_asset_cfg.resolve(env.scene)
     # B x num_body x 2
-    poses = env.scene[body_asset_cfg.name].data.body_pos_w[:, body_asset_cfg.body_ids][:, :, :2]
+    poses = env.scene[body_asset_cfg.name].data.body_pos_w.torch[:, body_asset_cfg.body_ids][:, :, :2]
     B, num_body = poses.shape[:2]
     # terrain = env.scene[SceneEntityCfg("terrain").name]
     traversability = TraversabilityHashmapUtil().get_traversability(poses.reshape(-1, 2)).reshape(B, num_body)
@@ -337,7 +340,7 @@ def binary_is_traversable_wheels(env):
     body_asset_cfg = SceneEntityCfg("robot", body_names=".*wheel_link")
     body_asset_cfg.resolve(env.scene)
     # B x num_body x 2
-    poses = env.scene[body_asset_cfg.name].data.body_pos_w[:, body_asset_cfg.body_ids][:, :, :2]
+    poses = env.scene[body_asset_cfg.name].data.body_pos_w.torch[:, body_asset_cfg.body_ids][:, :, :2]
     B, num_body = poses.shape[:2]
     # terrain = env.scene[SceneEntityCfg("terrain").name]
     traversability = TraversabilityHashmapUtil().get_traversability(poses.reshape(-1, 2)).reshape(B, num_body)
@@ -398,7 +401,7 @@ def out_of_map(env):
     return torch.logical_or(x_out_range, y_out_range)
 
 def roll_over(env):
-    roll = euler_xyz_from_quat(mdp.root_quat_w(env))[0] - torch.pi
+    roll = euler_xyz_from_quat(mdp.root_quat_w(env), wrap_to_2pi=True)[0] - torch.pi
     return torch.logical_and(roll < torch.pi / 2, roll > -torch.pi / 2)
 
 @configclass
@@ -432,6 +435,9 @@ class MushrVisualRLEnvCfg(ManagerBasedRLEnvCfg):
         # viewer settings
         self.viewer.eye = [40., 0.0, 45.0] 
         self.viewer.lookat = [0.0, 0.0, -3.]
+        # The camera uses Isaac Sim's RTX renderer, which Isaac Lab 3.1 does not combine with OvPhysX. Isaac Lab 3.2 removes
+        # Isaac Sim (Kit), so this task then needs another renderer.
+        self.sim.physics = WHEELEDLAB_KIT_PHYSX_CFG
         self.sim.dt = 0.02
         self.decimation = 10
 

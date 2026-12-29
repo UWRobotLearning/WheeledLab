@@ -141,8 +141,8 @@ class AckermannAction(ActionTerm):
         )
         front_wheel_angles = torch.stack([left_rotator_angle, right_rotator_angle], dim=1)
 
-        self._asset.set_joint_velocity_target(wheel_speeds, joint_ids=self._wheel_ids)
-        self._asset.set_joint_position_target(front_wheel_angles, joint_ids=self._steering_ids)
+        self._asset.actuators.target_command.set_velocity_index(value=wheel_speeds, joint_ids=self._wheel_ids)
+        self._asset.actuators.target_command.set_position_index(value=front_wheel_angles, joint_ids=self._steering_ids)
 
 
 

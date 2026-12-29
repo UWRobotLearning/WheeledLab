@@ -2,6 +2,7 @@ import torch
 
 import isaaclab.envs.mdp as mdp
 import isaaclab.sim as sim_utils
+from isaaclab.sim.spawners.materials import UsdPhysicsRigidBodyMaterialCfg
 from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.terrains import TerrainImporterCfg
@@ -16,7 +17,7 @@ from isaaclab.managers import (
 )
 from wheeledlab.envs.mdp import increase_reward_weight_over_time
 from wheeledlab_assets import MUSHR_SUS_2WD_CFG
-from wheeledlab_tasks.common import BlindObsCfg, MushrRWDActionCfg
+from wheeledlab_tasks.common import WHEELEDLAB_PHYSX_CFG, CombineModeCfg, SettleJointsOnStartup, BlindObsCfg, MushrRWDActionCfg
 
 from .mdp import reset_root_state_along_track
 
@@ -42,12 +43,10 @@ class DriftTerrainImporterCfg(TerrainImporterCfg):
     prim_path = "/World/ground"
     terrain_type="plane"
     collision_group = -1
-    physics_material=sim_utils.RigidBodyMaterialCfg( # Material for carpet
-        friction_combine_mode="multiply",
-        restitution_combine_mode="multiply",
-        static_friction=1.1,
-        dynamic_friction=1.0,
-    )
+    physics_material=[ # Material for carpet
+        UsdPhysicsRigidBodyMaterialCfg(static_friction=1.1, dynamic_friction=1.0, restitution=0.0),
+        CombineModeCfg(friction_combine_mode="multiply", restitution_combine_mode="multiply"),
+    ]
     debug_vis=False
 
 @configclass
@@ -78,6 +77,7 @@ class MushrDriftSceneCfg(InteractiveSceneCfg):
 @configclass
 class DriftEventsCfg:
     # on startup
+    settle_joints = SettleJointsOnStartup
 
     reset_root_state = EventTerm(
         func=reset_root_state_along_track,
@@ -160,7 +160,7 @@ class DriftEventsRandomCfg(DriftEventsCfg):
 def track_progress_rate(env):
     '''Estimate track progress by positive z-axis angular velocity around the environment'''
     asset : RigidObject = env.scene[SceneEntityCfg("robot").name]
-    root_ang_vel = asset.data.root_link_ang_vel_w # this is different than the mdp one
+    root_ang_vel = asset.data.root_link_ang_vel_w.torch # this is different than the mdp one
     progress_rate = root_ang_vel[..., 2]
     return progress_rate
 
@@ -293,7 +293,7 @@ class DriftRewardsCfg:
     )
 
     term_pens = RewTerm(
-        func = mdp.rewards.is_terminated_term,
+        func = mdp.is_terminated_term,
         params={"term_keys": ["out_of_bounds"]},
         weight = -5000.,
     )
@@ -390,6 +390,7 @@ class MushrDriftRLEnvCfg(ManagerBasedRLEnvCfg):
         self.viewer.eye = [4., -4., 4.]
         self.viewer.lookat = [0.0, 0.0, 0.]
 
+        self.sim.physics = WHEELEDLAB_PHYSX_CFG
         self.sim.dt = 0.005  # 200 Hz
         self.decimation = 4  # 50 Hz
         self.sim.render_interval = 20 # 10 Hz

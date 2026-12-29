@@ -26,7 +26,7 @@ def lidar_ranges(env: ManagerBasedEnv, sensor_cfg: SceneEntityCfg) -> torch.Tens
     """The ranges from the given lidar sensor."""
     # extract the used quantities (to enable type-hinting)
     sensor = env.scene.sensors[sensor_cfg.name]
-    lidar_ranges = sensor.data.output["linear_depth"]
+    lidar_ranges = sensor.data.output["linear_depth"].torch
     return lidar_ranges
 
 def lidar_ranges_normalized(env: ManagerBasedEnv, sensor_cfg: SceneEntityCfg) -> torch.Tensor:
@@ -35,7 +35,7 @@ def lidar_ranges_normalized(env: ManagerBasedEnv, sensor_cfg: SceneEntityCfg) ->
     # sensor: Lidar = env.scene.sensors[sensor_cfg.name] # BUG: BROKEN IMPORT
     sensor = env.scene.sensors[sensor_cfg.name]
 
-    lidar_ranges = sensor.data.output["linear_depth"]
+    lidar_ranges = sensor.data.output["linear_depth"].torch
 
     # Get the min and max range from the sensor configuration
     min_range = sensor.cfg.min_range  # Minimum possible range
@@ -59,11 +59,11 @@ def lidar_ranges_normalized(env: ManagerBasedEnv, sensor_cfg: SceneEntityCfg) ->
 
 def camera_data_rgb(env: ManagerBasedEnv, sensor_cfg:SceneEntityCfg) -> torch.Tensor:
     sensor: Camera = env.scene.sensors[sensor_cfg.name]
-    return sensor.data.output["rgb"]
+    return sensor.data.output["rgb"].torch
 
 def camera_data_rgb_flattened(env: ManagerBasedEnv, sensor_cfg:SceneEntityCfg) -> torch.Tensor:
     sensor: Camera = env.scene.sensors[sensor_cfg.name]
-    images = sensor.data.output["rgb"]
+    images = sensor.data.output["rgb"].torch
     B, H, W, C = images.shape
     images = images[:, H//3:, :, :]
     H = H - H // 3
@@ -74,7 +74,7 @@ def camera_data_rgb_flattened(env: ManagerBasedEnv, sensor_cfg:SceneEntityCfg) -
 
 def camera_data_rgb_flattened_aug(env: ManagerBasedEnv, sensor_cfg:SceneEntityCfg) -> torch.Tensor:
     sensor: Camera = env.scene.sensors[sensor_cfg.name]
-    images = sensor.data.output["rgb"]
+    images = sensor.data.output["rgb"].torch
     B, H, W, C = images.shape
     images = images[:, H//3:, :, :]
     H -= H // 3
@@ -88,8 +88,8 @@ def camera_data_rgb_flattened_aug(env: ManagerBasedEnv, sensor_cfg:SceneEntityCf
 
 def camera_data_depth(env:ManagerBasedEnv, sensor_cfg:SceneEntityCfg) -> torch.Tensor:
     sensor: Camera = env.scene.sensors[sensor_cfg.name]
-    return sensor.data.output["distance_to_image_plane"]
+    return sensor.data.output["distance_to_image_plane"].torch
 
 def raycast_depth(env:ManagerBasedEnv, sensor_cfg:SceneEntityCfg) -> torch.Tensor:
     sensor: Camera = env.scene.sensors[sensor_cfg.name]
-    return sensor.data.output["distance_to_image_plane"]
+    return sensor.data.output["distance_to_image_plane"].torch
