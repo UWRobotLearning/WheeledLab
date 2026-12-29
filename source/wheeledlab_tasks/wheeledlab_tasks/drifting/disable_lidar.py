@@ -1,5 +1,5 @@
 # source/wheeledlab_tasks/drifting/disable_lidar.py
-def disable_all_lidars(env, env_ids=None, **kwargs):
+def disable_all_lidars(env, env_ids):
     """
     Hard-disable every RTX-LiDAR in the stage.
     Safe even if the sensor extension hasn't been loaded yet.
